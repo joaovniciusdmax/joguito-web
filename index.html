@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Joguito</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; overflow: hidden; background: #160f21; color: #fff3d6; }
+    body { font: 1rem system-ui, sans-serif; overscroll-behavior: none; }
+    canvas { display: block; touch-action: none; outline: none; }
+    .screen { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
+      gap: 1rem; padding: 1.5rem; text-align: center; background: #160f21; }
+    [hidden], #rotate { display: none; }
+    h1, p { margin: 0; }
+    progress { width: min(20rem, 70vw); accent-color: #fff3d6; }
+    button { min-height: 48px; padding: .5rem 1.5rem; font: inherit; font-weight: 700;
+      color: #160f21; background: #fff3d6; border: 0; border-radius: .6rem; }
+    @media (orientation: portrait) and (pointer: coarse) {
+      #rotate { display: grid; }
+      #canvas { visibility: hidden; }
+    }
+  </style>
+  <link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+</head>
+<body>
+  <canvas id="canvas" aria-label="Joguito">Este navegador não suporta o jogo.</canvas>
+  <div class="screen" id="start">
+    <h1>Joguito</h1>
+    <button id="play">Jogar</button>
+    <p id="message" role="status" hidden></p>
+    <progress id="progress" aria-label="Carregando o jogo" hidden></progress>
+  </div>
+  <div class="screen" id="rotate"><p>Vire o celular de lado para jogar.</p></div>
+  <noscript>Ative o JavaScript no navegador para jogar.</noscript>
+  <script src="index.js"></script>
+  <script>
+    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":73556376,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const button = document.querySelector('#play');
+    const progress = document.querySelector('#progress');
+    const message = document.querySelector('#message');
+
+    async function downloadPack(engine, name, size, path, report, done) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 120000);
+      try {
+        const response = await fetch(name, { signal: controller.signal });
+        if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
+        const buffer = new Uint8Array(size);
+        const reader = response.body.getReader();
+        let loaded = 0;
+        while (true) {
+          const { done: finished, value } = await reader.read();
+          if (finished) break;
+          buffer.set(value, loaded);
+          loaded += value.length;
+          report(loaded);
+        }
+        if (loaded !== size) throw new Error(`${name}: download incompleto`);
+        engine.copyToFS(path, buffer.buffer);
+        done(true);
+      } catch (error) {
+        controller.abort();
+        console.error(error);
+        done(false);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    button.addEventListener('click', async () => {
+      button.hidden = true;
+      message.hidden = false;
+      message.textContent = 'Carregando o jogo…';
+      progress.hidden = false;
+      try {
+        const missing = Engine.getMissingFeatures({ threads: false });
+        if (missing.length) throw new Error(missing.join(', '));
+        const engine = new Engine(config);
+        window.joguitoDownloadPack = (...args) => downloadPack(engine, ...args);
+        await engine.startGame({ onProgress(loaded, total) {
+          if (total > 0) {
+            progress.max = total;
+            progress.value = loaded;
+          }
+        } });
+        document.querySelector('#start').remove();
+        document.querySelector('#canvas').focus();
+      } catch (error) {
+        console.error(error);
+        progress.hidden = true;
+        message.textContent = 'Não foi possível abrir o jogo. Tente recarregar esta página no Safari.';
+      }
+    });
+  </script>
+</body>
+</html>
+
