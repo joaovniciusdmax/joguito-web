@@ -37,10 +37,21 @@
   <noscript>Ative o JavaScript no navegador para jogar.</noscript>
   <script src="index.js"></script>
   <script>
-    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":73556376,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+    const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":73556152,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
     const button = document.querySelector('#play');
     const progress = document.querySelector('#progress');
     const message = document.querySelector('#message');
+
+    window.joguitoReadManifest = async done => {
+      try {
+        const response = await fetch('stage-packs.json');
+        if (!response.ok) throw new Error(`stage-packs.json: HTTP ${response.status}`);
+        done(await response.text());
+      } catch (error) {
+        console.error(error);
+        done('');
+      }
+    };
 
     async function downloadPack(engine, name, size, path, report, done) {
       const controller = new AbortController();
